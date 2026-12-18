@@ -5,7 +5,7 @@
    - 页面 / JS / 数据  → 网络优先（network-first），改完立刻生效；断网回落缓存
    - 音频              → 缓存优先，首次取回后离线可用（80MB，不能每次走网络）
    - Range 请求        → 直接走网络（音频 seek） */
-const VER = 'ket-park-v2.0.0';
+const VER = 'ket-park-v2.1.0';
 const ASSETS = [
   './',
   './index.html',
@@ -16,6 +16,7 @@ const ASSETS = [
   './data/readers_easy.js',
   './data/readers_more.js',
   './data/exam.js',
+  './data/exam_full.js',
   './audio/words/index.json',
   './audio/words/gb/index.json',
   './audio/words/maisie/index.json',

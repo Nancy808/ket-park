@@ -213,6 +213,7 @@ input,textarea{font-family:inherit;font-size:16px;color:var(--text)}
     <button data-nav="home" class="on"><span class="ti">🏠</span>今日</button>
     <button data-nav="badges"><span class="ti">🏅</span>图鉴</button>
     <button data-nav="progress"><span class="ti">📈</span>进度</button>
+    <button data-nav="gate"><span class="ti">🏁</span>备考</button>
     <button data-nav="me"><span class="ti">💖</span>我的</button>
     <button data-nav="parent"><span class="ti">🔐</span>家长</button>
   </div>
@@ -326,7 +327,8 @@ const DEF=()=>({v:1,ver:VERSION,name:'',start:START,stars:0,streak:0,best:0,last
  quiz:[],lotto:{chances:0,history:[]},rewards:[],pin:'1234',weekAward:{},speak:{streak:0,best:0,last:null,min:0},
  wrongBook:{},sents:[],examLog:{},writing:[],recAudio:[],profiles:null,kid:null,
  shields:{cards:2,leaveUntil:''},monthly:{},exam:[],ttsOK:null,created:new Date().toISOString(),
- voice:'maisie',wvoice:'gb',audio:true,pitch:1.25,voiceSet:0});
+ voice:'maisie',wvoice:'gb',audio:true,pitch:1.25,voiceSet:0,
+ gate:{mockLog:[],preflight:{},badgeAt:null}});   /* 备考关卡：独立于每日打卡的验收层 */
 let st=load();
 /* 多孩子：每个孩子一套独立数据（key 加后缀），互不影响 */
 function curKid(){try{return localStorage.getItem('ket_park_cur')||'';}catch(e){return '';}}
@@ -391,7 +393,80 @@ function todayReader(){const pool=readersOf(curLevel());if(!pool.length)return n
 function getDay(k){k=k||today();if(!st.day[k]||typeof st.day[k]!=='object')st.day[k]={tasks:{},newIds:[],doneAt:null,onTime:false};return st.day[k];}
 function isOnTime(){const d=new Date();const wd=d.getDay();const h=d.getHours(),mi=d.getMinutes();
  if(wd===0||wd===6)return h<18;return h<20||(h===20&&mi<=30);}
-const APP_VER='v2.0.0';   /* 显示在家长端底部，用来确认平板跑的是不是最新版 */
+const APP_VER='v2.1.0';   /* 显示在家长端底部，用来确认平板跑的是不是最新版 */
+
+/* =========================================================
+   🏁 备考关卡（能力门）—— 独立于 M1–M18 每日打卡的验收层
+   目标：把「按天数放行」改成「按掌握放行」。过不了门就回炉，
+        不带着漏洞往下走。数据全存 st.gate，不碰 st.day/st.start。
+   每关达标 = 读取现有练习产生的真实记录（examLog / words / 模考分）。
+   ========================================================= */
+const GATES=[
+ {id:'vocab', n:'词汇关', icon:'📖', sub:'掌握 800 词 · 听写抽测达标',
+  pass:'发音 + 词义 + 听写都过线，才算真会',
+  tip:'每日背词连对 2 次以上记为「掌握」；抽测里的错词会回流错词本。'},
+ {id:'read',  n:'阅读关', icon:'📕', sub:'阅读 P1–P5 各达标一次',
+  pass:'5 个 Part 每套正确率 ≥ 80%',
+  tip:'Part 1–5 逐个过，弱项 Part 会点名让你回炉重练。'},
+ {id:'write', n:'写作关', icon:'✉️', sub:'写作 P6 + P7 字数达标',
+  pass:'P6 ≥25 词 · P7 ≥35 词 · 三要点齐全',
+  tip:'字数系统判，内容质量由家长对照官方三维标准确认。'},
+ {id:'listen',n:'听力关', icon:'🎧', sub:'听力 P1–P5 各达标一次',
+  pass:'5 个 Part 每套正确率 ≥ 80%',
+  tip:'每段听两遍，抓数字 / 主旨 / 说话人态度。'},
+ {id:'speak', n:'口语关', icon:'🗣️', sub:'口语 P1 + P2 家长确认达标',
+  pass:'P1 累计 20 天 · P2 四维自评均 ≥3',
+  tip:'P2 录音存家长周报，官方四维（语法词汇/发音/互动/整体）家长复核。'},
+ {id:'mock',  n:'全真关', icon:'🎓', sub:'限时整套模考达到 120 分',
+  pass:'按官方时长连做 · 估算分 ≥120（及格线）',
+  tip:'分数按答对率估算，非官方分数；考前务必再用官方真题各做 1–2 套。'}
+];
+/* 各关达标判定：只读真实记录，返回 {ok, pct, lines[]}。
+   家长可在家长端手动确认写作/口语（内容质量系统无法自动判）。 */
+function gateState(id){
+ const lg=st.examLog||{};const lines=[];let ok=false,pct=0;
+ const best=k=>{const a=lg[k]||[];return a.length?Math.max.apply(null,a.map(x=>x.s||0)):0;};
+ const hit=(k,t)=>{const b=best(k);lines.push(t+' '+(b>=80?'✅ '+b+'%':'（最高 '+b+'%）'));return b>=80;};
+ if(id==='vocab'){
+  const kw=knownWords(),tw=totalWords();
+  const wrd=kw>=800;lines.push('已掌握 '+kw+' / 800 词 '+(wrd?'✅':'（每天背词，连对 2 次算掌握）'));
+  const dict=best('dictation')>=80;lines.push('听写抽测 '+(dict?'✅ 达标':'（还没到 80%，去技能训练听写抽测）'));
+  ok=wrd&&dict;pct=Math.round((Math.min(1,kw/800)+(dict?1:0))/2*100);
+ }else if(id==='read'){
+  const ks=['read1','read2','read3','read4','read5'];
+  let n=0;ks.forEach((k,i)=>{if(hit(k,'阅读 P'+(i+1)))n++;});
+  ok=n===5;pct=Math.round(n/5*100);
+ }else if(id==='listen'){
+  const ks=['list1','list2','list3','list4','list5'];
+  let n=0;ks.forEach((k,i)=>{if(hit(k,'听力 P'+(i+1)))n++;});
+  ok=n===5;pct=Math.round(n/5*100);
+ }else if(id==='write'){
+  const w6=best('write6')>=100,w7=best('write7')>=100;
+  lines.push('P6 邮件字数 '+(w6?'✅ 达标':'（需写满 25 词）'));
+  lines.push('P7 故事字数 '+(w7?'✅ 达标':'（需写满 35 词）'));
+  const cf=!!(st.gate&&st.gate.preflight&&st.gate.preflight.writeOK);
+  lines.push('家长内容确认 '+(cf?'✅ 已确认':'（家长端对照官方三维标准确认）'));
+  ok=w6&&w7&&cf;pct=Math.round(((w6?1:0)+(w7?1:0)+(cf?1:0))/3*100);
+ }else if(id==='speak'){
+  const p1=Object.keys(st.day).filter(k=>speakRec(k)).length;
+  const p1ok=p1>=20;lines.push('口语 P1 累计 '+p1+' / 20 天 '+(p1ok?'✅':''));
+  const p2b=best('speak2'),p2ok=p2b>=60;
+  lines.push('P2 四维自评最高 '+(p2b||0)+'/100 '+(p2ok?'✅ 达 A2（均≥3）':'（四项均≥3 约等于 60/100）'));
+  const cf=!!(st.gate&&st.gate.preflight&&st.gate.preflight.speakOK);
+  lines.push('家长录音复核 '+(cf?'✅ 已确认':'（家长端回放录音后确认）'));
+  ok=p1ok&&p2ok&&cf;pct=Math.round(((p1ok?1:0)+(p2ok?1:0)+(cf?1:0))/3*100);
+ }else if(id==='mock'){
+  const M=(st.gate&&st.gate.mockLog)||[];
+  const b=M.length?Math.max.apply(null,M.map(x=>x.s)):0;
+  lines.push('最好估算分 '+b+' / 120 及格线 '+(b>=120?'✅ 达标':''));
+  lines.push('限时整套模考 '+M.length+' 次 '+(M.length>=3?'✅ 已做够 3 次':'（建议考前做满 3 次）'));
+  ok=b>=120;pct=Math.min(100,Math.round(b/120*100));
+ }
+ return {ok:ok,pct:Math.min(100,pct),lines:lines};
+}
+/* 关卡顺序解锁：前一关过了才开下一关（避免带着漏洞往下走） */
+function gateUnlocked(i){if(i<=0)return true;return gateState(GATES[i-1].id).ok;}
+function gateBadgeEligible(){return GATES.every(g=>gateState(g.id).ok);}
 const TASKS=[['vocab','背词','10 分钟 · 新词+复习+听写','📖'],['read','跟读','10 分钟 · 听示范→录音','🎤'],
  ['listen','听力','5 分钟 · 盲听+2 题','🎧'],['diary','说+写','5 分钟 · 说一句写一句','✏️']];
 
@@ -1007,8 +1082,118 @@ function render(){
  document.getElementById('chipStar').innerHTML='⭐ <b class="num">'+(st.stars||0)+'</b>';
  checkWeekAward();
  const v=document.getElementById('view');
- v.innerHTML=({home:vHome,badges:vBadges,progress:vProgress,me:vMe,parent:vParent})[view]();
+ v.innerHTML=({home:vHome,badges:vBadges,progress:vProgress,gate:vGate,me:vMe,parent:vParent})[view]();
  v.scrollTop=0;
+}
+
+/* ---------- 🏁 备考关卡（能力门验收层） ---------- */
+function vGate(){
+ const passedN=GATES.filter(g=>gateState(g.id).ok).length;
+ const allOK=gateBadgeEligible();
+ const M=(st.gate&&st.gate.mockLog)||[];
+ let h='<div class="hero"><div class="d">KET 备考 · 能力门</div>'+
+  '<div class="m">走完就能考</div>'+
+  '<div class="tiny muted" style="margin-top:6px">不按天数放行，按掌握放行。每关达标才解锁下一关，过不了就回炉。</div>'+
+  '<div class="bar"><i style="width:'+Math.round(passedN/GATES.length*100)+'%"></i></div>'+
+  '<div class="spread tiny" style="margin-top:6px"><span>已过 '+passedN+' / '+GATES.length+' 关</span><span>限时模考 '+M.length+' 次</span></div></div>';
+ if(allOK){
+  const claimed=!!(st.gate&&st.gate.badgeAt);
+  h+='<div class="card" style="margin-top:12px;text-align:center;padding:16px;border:2px solid var(--peach-d)">'+
+   '<div style="font-size:30px">🏆</div><div style="font-weight:800;margin-top:4px">六关全过 · 具备考试能力</div>'+
+   '<div class="tiny muted" style="margin-top:6px">最后一步：用官方样题 / 真题书各做 1–2 套，熟悉真实考场节奏。</div>'+
+   (claimed?'<div class="pill g" style="margin-top:10px">已领取毕业勋章</div>':
+    '<button class="btn block" style="margin-top:10px" data-act="gateBadge">领取毕业勋章 🏆</button>')+'</div>';
+ }
+ h+='<div class="sec-t">六道关卡 · 依次解锁</div>';
+ GATES.forEach((g,i)=>{
+  const s=gateState(g.id),unlocked=gateUnlocked(i);
+  const cls=s.ok?'g':(unlocked?'b':'');
+  h+='<div class="card" style="margin-top:10px;padding:14px;'+(unlocked?'':'opacity:.6')+'">'+
+   '<div class="spread"><div style="display:flex;align-items:center;gap:10px">'+
+   '<div style="font-size:26px">'+(s.ok?'✅':(unlocked?g.icon:'🔒'))+'</div>'+
+   '<div><b>第 '+(i+1)+' 关 · '+g.n+'</b><div class="tiny muted">'+g.sub+'</div></div></div>'+
+   '<span class="pill '+cls+'">'+(s.ok?'已达标':(unlocked?s.pct+'%':'未解锁'))+'</span></div>'+
+   '<div class="bar" style="margin-top:10px"><i style="width:'+s.pct+'%"></i></div>'+
+   '<div class="tiny muted" style="margin-top:8px">过关线：'+g.pass+'</div>'+
+   (unlocked?'<button class="btn '+(s.ok?'o ':'')+'block sm" style="margin-top:10px" data-act="gateOpen" data-i="'+i+'">'+
+    (s.ok?'查看 / 再练':'去闯关')+'</button>':'<div class="tiny muted" style="margin-top:8px">先过第 '+i+' 关才能解锁</div>')+
+   '</div>';
+ });
+ h+='<div class="card" style="margin-top:14px;padding:14px"><div class="tiny" style="line-height:1.9">'+
+  '<b>为什么这样设计</b><br>· 原来的 M1–M18 是「每天打卡」的习惯路径，照常走、数据不变。<br>'+
+  '· 这里是「能不能上考场」的验收层：光打卡不算，要把 14 Part 真练到线、限时整套模考过 120。<br>'+
+  '· 全部题目为自制模拟题，非剑桥真题。分数按答对率<b>估算</b>，不是官方分数。</div></div>';
+ h+='<div class="card" style="margin-top:12px;padding:14px"><b>考前必做（家长核对）</b>'+
+  '<button class="btn o block sm" style="margin-top:10px" data-act="gatePreflight">查看考场清单 + 真题兜底</button></div>';
+ return h;
+}
+let gateCur=0;
+function gateOpen(i){
+ gateCur=+i;const g=GATES[gateCur],s=gateState(g.id),unlocked=gateUnlocked(gateCur);
+ if(!unlocked){toast('先过第 '+gateCur+' 关');return;}
+ let h='<div class="wcard" style="text-align:center"><div style="font-size:34px">'+g.icon+'</div>'+
+  '<div style="font-size:17px;font-weight:800;margin-top:4px">第 '+(gateCur+1)+' 关 · '+g.n+'</div>'+
+  '<div class="tiny muted" style="margin-top:6px">'+s.pct+'% · '+(s.ok?'已达标':'继续加油')+'</div></div>';
+ h+='<div class="card" style="padding:12px 14px"><b>过关条件</b>'+
+  '<div class="tiny" style="margin-top:6px;line-height:1.9">'+s.lines.map(x=>'· '+esc(x)).join('<br>')+'</div></div>';
+ h+='<div class="card" style="padding:12px 14px;margin-top:10px"><b>怎么练</b>'+
+  '<div class="tiny muted" style="margin-top:6px;line-height:1.8">'+esc(g.tip)+'</div></div>';
+ if(g.id==='vocab'){
+  h+='<div class="card" style="padding:12px 14px;margin-top:10px"><b>去训练</b>'+
+   '<div class="tiny muted" style="margin-top:6px">每日背词攒「掌握」；听写抽测在技能训练里。</div>'+
+   '<button class="btn block sm" style="margin-top:10px" data-act="skPick" data-k="dictation">听写抽测</button>'+
+   '<button class="btn o block sm" style="margin-top:8px" data-act="ovClose">回到今日背词</button></div>';
+ }else if(g.id==='read'||g.id==='listen'){
+  const ks=g.id==='read'?['read1','read2','read3','read4','read5']:['list1','list2','list3','list4','list5'];
+  const pre=g.id==='read'?'阅读':'听力';
+  h+='<div class="sec-t">逐 Part 闯关</div><div class="card" style="padding:12px 14px">';
+  ks.forEach((k,i)=>{const b=(st.examLog&&st.examLog[k]||[]);const mx=b.length?Math.max.apply(null,b.map(x=>x.s||0)):0;
+   h+='<div class="list-item"><div class="t"><b>'+pre+' P'+(i+1)+'</b><span class="pill '+(mx>=80?'g':'y')+'">'+(mx>=80?'✅ '+mx+'%':(mx?'最高 '+mx+'%':'未练'))+'</span></div>'+
+    '<button class="btn sm" data-act="skPick" data-k="'+k+'">'+(mx>=80?'再练':'去练')+'</button></div>';});
+  h+='</div>';
+ }else if(g.id==='write'){
+  h+='<div class="card" style="padding:12px 14px;margin-top:10px"><b>去写作</b>'+
+   '<button class="btn block sm" style="margin-top:10px" data-act="skPick" data-k="write6">P6 邮件（25 词）</button>'+
+   '<button class="btn o block sm" style="margin-top:8px" data-act="skPick" data-k="write7">P7 故事（35 词）</button>'+
+   '<div class="tiny muted" style="margin-top:8px">写完后请家长在「家长 → 备考复核」里确认内容质量。</div></div>';
+ }else if(g.id==='speak'){
+  h+='<div class="card" style="padding:12px 14px;margin-top:10px"><b>去口语</b>'+
+   '<button class="btn block sm" style="margin-top:10px" data-act="skPick" data-k="speak2">P2 看图讨论（录音 + 四维）</button>'+
+   '<div class="tiny muted" style="margin-top:8px">P1 每天在「今日 → 口语五问」打卡。请家长在「家长 → 备考复核」回放录音并确认。</div></div>';
+ }else if(g.id==='mock'){
+  const last=M.length?M[M.length-1]:null;
+  h+='<div class="card" style="padding:12px 14px;margin-top:10px"><b>限时整套模考</b>'+
+   '<div class="tiny muted" style="margin-top:6px">'+g.pass+'。分数按客观题答对率估算，非官方分数。写作/口语不计入估算分，需家长另评。</div>'+
+   (last?'<div class="tiny" style="margin-top:8px">上次：估算 '+last.s+' 分 · '+last.n+' 题 · '+last.min+' 分钟</div>':'')+
+   '<button class="btn block" style="margin-top:10px" data-act="gateMockStart">开始限时整套模考</button></div>';
+ }
+ if(s.ok){h+='<div class="tiny muted" style="text-align:center;margin-top:12px">这一关已达标，可以反复练保持手感。</div>';}
+ ov('🏁 第 '+(gateCur+1)+' 关 · '+g.n,h,'',0);
+}
+function gatePreflight(){
+ const pf=(st.gate&&st.gate.preflight)||{};
+ const M=(st.gate&&st.gate.mockLog)||[];
+ const item=(k,t,d)=>'<div class="list-item"><div class="t"><b>'+(pf[k]?'✅ ':'☐ ')+t+'</b><span>'+d+'</span></div>'+
+  '<button class="btn '+(pf[k]?'o ':'')+'sm" data-act="pfToggle" data-k="'+k+'">'+(pf[k]?'取消':'标记完成')+'</button></div>';
+ let h='<div class="wcard" style="text-align:center"><div style="font-size:30px">📋</div>'+
+  '<div style="font-size:16px;font-weight:800;margin-top:4px">考前必做清单</div>'+
+  '<div class="tiny muted" style="margin-top:6px">「蒙圈」多半不是不会题，是不熟考场节奏 + 没碰过真题。这张清单专治这个。</div></div>';
+ h+='<div class="sec-t">考场素养（家长带孩子过一遍）</div><div class="card" style="padding:12px 14px">'+
+  item('timeKnow','会分配时间','阅读 60 分钟 / 听力 30 分钟 + 6 分钟誊写')+
+  item('easyFirst','先易后难','卡住 1 分钟就跳过，做完回头补')+
+  item('cardFill','涂卡 / 誊写','答案及时涂写，听力留 6 分钟誊写')+
+  item('wordCount','字数检查','P6 ≥25 词 · P7 ≥35 词 · 三要点写全')+
+  '</div>';
+ h+='<div class="sec-t">真题兜底（系统内做不了，必须线下做）</div><div class="card" style="padding:12px 14px">'+
+  item('officialSample','官方免费样题做 1 套','剑桥官网 A2 Key for Schools preparation 页')+
+  item('realBook','官方真题书做 1–2 套','《A2 Key for Schools 1/2/3》，含音频与范文')+
+  item('speakingVideo','看官方口语视频','熟悉考官节奏 and 两位考官打分方式')+
+  '</div>';
+ h+='<div class="card" style="padding:12px 14px;margin-top:10px"><div class="tiny" style="line-height:1.9">'+
+  '<b>限时整套模考：'+M.length+' 次</b>（建议考前满 3 次）<br>· 最好估算分：'+(M.length?Math.max.apply(null,M.map(x=>x.s)):0)+' / 120 及格线<br>'+
+  '<span class="muted">估算分 = 100 + 客观题正确率 × 50，仅供自测参考，非剑桥官方分数。120≈及格 · 133≈B · 140≈A。</span></div></div>';
+ h+='<div class="tiny muted" style="text-align:center;margin-top:10px">清单只存在本机，家长标记后孩子看不到明细。</div>';
+ ov('📋 考前必做清单',h,'',0);
 }
 
 /* ---------- 今日 ---------- */
@@ -1490,6 +1675,7 @@ function skillMenu(){
  const rec=skillRec().k;
  const items=[
   {k:'paper',n:'🎓 全真模拟卷',d:'阅读+听力+写作+口语 · 计时出成绩单',icon:'🎓',n0:null},
+  {k:'dictation',n:'✍️ 词汇听写抽测',d:'抽 10 个已学词 · 听音拼写 · 词汇关用',icon:'✍️',n0:null},
   {k:'speak2',n:'口语 Part 2 看图讨论',d:'说喜好+理由 · 录音 · 官方四维自评',icon:'🗣️',n0:EX.speak2.length},
   {k:'grammar',n:'语法清单（带解析）',d:'A2 语法点逐个过 · 答完讲为什么',icon:'📐',n0:EX.grammar.length},
   {k:'read1',n:'阅读 P1 标识 / 短信',d:'6 题 · 看短文本选主旨',icon:'📕',n0:EX.read1.length},
@@ -1524,6 +1710,7 @@ function exLog(type,score,n){if(!st.examLog)st.examLog={};const a=st.examLog[typ
  a.push({d:today(),s:score,n:n});if(a.length>60)a.shift();save();}
 function exStart(type){
  if(type==='paper'){paperIntro();return;}
+ if(type==='dictation'){dictStart();return;}   /* 听写抽测：从已学词里抽，走真实词音 */
  ex={type:type,set:null,i:0,ok:0,total:0,ans:[]};
  const pool=EX[type]||[];
  if(!pool.length){toast('素材还没准备好');return;}
@@ -1532,6 +1719,34 @@ function exStart(type){
  const fn={grammar:exG,read1:exR1,read2:exR2,read3:exR3,read4:exR4,read5:exR5,
   write6:exW6,write7:exW7,list1:exL1,list2:exL2,list3:exL3,list4:exL4,list5:exL5,speak2:exSP2}[type];
  if(fn)fn();
+}
+/* ---- 听写抽测（词汇关能力门）：抽 10 个已学词，听词音拼英文 ---- */
+let dic={ids:[],i:0,ok:0,cur:null};
+function dictStart(){
+ const learned=Object.keys(st.words).filter(id=>st.words[id]&&st.words[id].intro&&wById(id)).map(id=>({id:id,w:wById(id)}));
+ if(learned.length<4){toast('先背几天词，再来听写抽测');return;}
+ dic={ids:shuffle(learned).slice(0,10),i:0,ok:0,cur:null};dictStep();
+}
+function dictStep(){
+ if(dic.i>=dic.ids.length){
+  const pct=Math.round(dic.ok/dic.ids.length*100);
+  exLog('dictation',pct,dic.ids.length);
+  ovBodySet('<div class="wcard" style="text-align:center"><div style="font-size:40px">'+(pct>=80?'🌟':'💪')+'</div>'+
+   '<div style="font-size:24px;font-weight:900;margin-top:6px">'+pct+'% · 对 '+dic.ok+' / '+dic.ids.length+'</div>'+
+   '<div class="tiny muted" style="margin-top:8px">'+(pct>=80?'词汇关的听写这关过了！':'还没到 80%，错词已进错词本，练几天再来')+'</div>'+
+   '<button class="btn block" style="margin-top:16px" data-act="dictAgain">再抽一组</button>'+
+   '<button class="btn o block" style="margin-top:8px" data-act="gateRefresh">返回备考关卡</button></div>');
+  confetti(pct>=80?26:10);return;
+ }
+ dic.cur=dic.ids[dic.i];
+ ov('✍️ 听写抽测','','',0);
+ ovBodySet('<div class="tiny muted" style="text-align:center;margin-bottom:10px">第 '+(dic.i+1)+' / '+dic.ids.length+' 题 · 听英文，拼出单词</div>'+
+  '<div class="card" style="padding:14px;text-align:center"><button class="btn o" data-act="dictPlay">🔊 再听一遍</button>'+
+  '<div class="tiny muted" style="margin-top:8px">'+(st.voice==='maisie'?'当前是童声朗读':'当前是标准英音')+'，可在「我的」切换</div></div>'+
+  '<div class="card" style="padding:12px 14px"><input id="dicIn" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="拼写你听到的单词" '+
+  'style="width:100%;padding:12px;border:2px solid var(--line);border-radius:12px;font-size:18px;text-transform:lowercase">'+
+  '<button class="btn block" style="margin-top:10px" data-act="dictCheck">确定</button></div>');
+ setTimeout(()=>playWord(dic.cur.w.w,0.9),400);
 }
 /* ---- 语法小练：答完给一句解析，再进下一题 ---- */
 function exG(){
@@ -2143,6 +2358,8 @@ function paperWriteEvent(){
  (st.examLog.paperWrite=st.examLog.paperWrite||[]).push({d:today(),n:n});
  save();ppAdvance(0);
 }
+/* KET 估算分：100 + 客观题正确率×50。120≈及格 · 133≈B · 140≈A。非官方分数。 */
+function ketScale(pct){return Math.round(100+pct*0.5);}
 function paperResult(){
  const p=ex.paper;
  const secs=p.secs.filter(s=>s.total>0);
@@ -2151,27 +2368,34 @@ function paperResult(){
  const score=objSecs.reduce((a,s)=>a+s.score,0);
  const pct=total?Math.round(score/total*100):0;
  const mins=Math.max(1,Math.round((Date.now()-p.startTs)/60000));
+ const scale=ketScale(pct);
+ const isGate=!!ex.gateMock;ex.gateMock=false;   /* 备考关入口才计入关卡成绩 */
  if(!st.examLog)st.examLog={};
  (st.examLog.paper=st.examLog.paper||[]).push({d:today(),s:pct,n:total,min:mins});
+ if(isGate){if(!st.gate)st.gate={};(st.gate.mockLog=st.gate.mockLog||[]).push({d:today(),s:scale,pct:pct,n:total,min:mins});
+  if(st.gate.mockLog.length>20)st.gate.mockLog.shift();}
  save();
- let h='<div class="wcard" style="text-align:center"><div style="font-size:44px">'+(pct>=85?'🏆':(pct>=70?'🌟':'💪'))+'</div>'+
-  '<div style="font-size:15px;margin-top:4px">本次小考成绩</div>'+
-  '<div style="font-size:30px;font-weight:900;margin-top:2px">'+pct+' 分</div>'+
-  '<div class="tiny muted" style="margin-top:4px">客观题答对 '+score+' / '+total+' · 用时约 '+mins+' 分钟</div></div>';
- h+='<div class="card" style="padding:12px 14px"><b>分项成绩</b>';
+ let h='<div class="wcard" style="text-align:center"><div style="font-size:44px">'+(scale>=133?'🏆':(scale>=120?'🌟':'💪'))+'</div>'+
+  '<div style="font-size:14px;margin-top:4px">KET 估算分（非官方）</div>'+
+  '<div style="font-size:30px;font-weight:900;margin-top:2px;color:var(--peach-d)">'+scale+' <span style="font-size:14px;color:var(--text3)">/ 150</span></div>'+
+  '<div class="tiny muted" style="margin-top:4px">'+(scale>=140?'约 Grade A 水平':(scale>=133?'约 Grade B 水平':(scale>=120?'约及格线（通过）':'还没到及格线，继续练')))+
+  ' · 客观题答对 '+score+' / '+total+' · 用时约 '+mins+' 分钟</div></div>';
+ h+='<div class="card" style="padding:12px 14px"><div class="tiny muted" style="line-height:1.7;margin-bottom:6px">'+
+  '分数线：120 通过 · 133 Grade B · 140 Grade A。此分按客观题答对率估算，写作 / 口语不计入，非剑桥官方分数。</div>';
  secs.forEach(s=>{
   const isW=(s.k==='write6'||s.k==='write7');
   const sc=isW?((s.score>=100?'字数达标':(s.score+'% 字数'))):(s.k==='speak2'?'家长评分':(s.score+' / '+s.total));
   h+='<div class="list-item"><div class="t"><b>'+s.icon+' '+s.name+'</b><span>'+sc+'</span></div></div>';
  });
  h+='</div><div class="card" style="padding:12px 14px"><div class="tiny" style="line-height:1.9">'+
-  (pct>=85?'很稳，可以开始练整套真题了。':(pct>=70?'基础不错，把错的那部分再练一轮。':'别急，回到错的那个板块多练几次，再来考。'))+
+  (scale>=133?'很稳，可以开始练官方整套真题了。':(scale>=120?'到及格线了，把错的那部分再练一轮巩固。':'别急，回到错的那个板块多练几次，再来考。'))+
   '<br>写作已保存，家长端「本周写作」能看到写了什么。</div></div>'+
   '<button class="btn block" style="margin-top:12px" data-act="paperAgain">再考一套</button>'+
-  '<button class="btn o block" style="margin-top:8px" data-act="skill">返回技能训练</button>';
- const tt=document.getElementById('ovTitle');if(tt)tt.textContent='🎓 小考成绩单';
+  (isGate?'<button class="btn o block" style="margin-top:8px" data-act="gateRefresh">返回备考关卡</button>':
+   '<button class="btn o block" style="margin-top:8px" data-act="skill">返回技能训练</button>');
+ const tt=document.getElementById('ovTitle');if(tt)tt.textContent='🎓 '+(isGate?'限时模考成绩单':'小考成绩单');
  const rr=document.getElementById('ovRight');if(rr)rr.textContent='';
- ovBodySet(h);confetti(pct>=70?30:12);
+ ovBodySet(h);confetti(scale>=120?30:12);
 }
 
 /* =========================================================
@@ -2321,6 +2545,17 @@ function vParent(){
   '<button class="btn block sm" style="margin-top:10px" data-act="digest">查看本周周报</button>'+
   '<button class="btn o block sm" style="margin-top:10px" data-act="digestExport">导出 / 打印（可存 PDF）</button>'+
   (st.writing&&st.writing.length?'<div class="tiny muted" style="margin-top:8px">已保存 '+st.writing.length+' 篇写作练习</div>':'')+'</div>';
+ /* 🏁 备考复核：写作内容 / 口语录音 系统无法自动判分，家长对照官方标准确认 */
+ const pf=(st.gate&&st.gate.preflight)||{};
+ const passed=GATES.filter(g=>gateState(g.id).ok).length;
+ h+='<div class="sec-t">备考关卡 · 家长复核</div><div class="card">'+
+  '<div class="tiny muted" style="line-height:1.7;margin-bottom:8px">孩子「备考」页已过 '+passed+' / '+GATES.length+' 关。写作内容质量、口语录音发音系统不自动判分，由你对照官方标准确认。</div>'+
+  '<div class="list-item"><div class="t"><b>P6 / P7 写作内容</b><span>'+(pf.writeOK?'✅ 已确认达标':'对照 Content / Organisation / Language 三维')+'</span></div>'+
+   '<button class="btn '+(pf.writeOK?'o ':'')+'sm" data-act="pfToggle" data-k="writeOK">'+(pf.writeOK?'撤销':'确认达标')+'</button></div>'+
+  '<div class="list-item"><div class="t"><b>口语 P2 录音复核</b><span>'+(pf.speakOK?'✅ 已确认达标':'在周报里回放录音后确认')+'</span></div>'+
+   '<button class="btn '+(pf.speakOK?'o ':'')+'sm" data-act="pfToggle" data-k="speakOK">'+(pf.speakOK?'撤销':'确认达标')+'</button></div>'+
+  '<button class="btn o block sm" style="margin-top:10px" data-act="gatePreflight">查看考前必做清单 + 真题兜底</button>'+
+  '<div class="tiny muted" style="margin-top:8px">过关线：写作字数达标 + 你确认内容；口语四维自评均 ≥3 + 你回放录音确认。别替孩子放水，也别为难他。</div></div>';
  h+='<div class="sec-t">孩子档案 · PK 榜</div>'+pkHTML()+
   '<div class="card" style="margin-top:10px">'+
   kidList().map(p=>'<div class="list-item"><div class="t"><b>'+esc(p.name)+'</b><span>'+(curKid()===p.id?'当前使用中':'点击切换')+'</span></div>'+
@@ -3003,6 +3238,35 @@ document.addEventListener('click',function(e){
   /* 🎯 技能训练（KET 真题题型） */
   case 'skill':skillMenu();break;
   case 'skPick':exStart(a.dataset.k);break;
+  /* ✍️ 听写抽测（词汇关能力门） */
+  case 'dictPlay':{if(dic.cur)playWord(dic.cur.w.w,0.9);break;}
+  case 'dictCheck':{
+   const el=document.getElementById('dicIn');if(!el)break;
+   const v=(el.value||'').trim().toLowerCase().replace(/[^a-z'-]/g,'');
+   if(!v){toast('先填入听到的单词');return;}
+   const ans=String(dic.cur.w.w).toLowerCase();const ok=(v===ans);
+   if(ok)dic.ok++;else addWrong(dic.cur.id,'dictation');
+   a.parentNode.querySelectorAll('input').forEach(x=>x.blur());
+   ovBodySet('<div class="wcard" style="text-align:center"><div style="font-size:36px">'+(ok?'✅':'📘')+'</div>'+
+    '<div style="font-size:20px;font-weight:800;margin-top:6px">'+(ok?'拼对了':'正确答案：'+esc(dic.cur.w.w))+'</div>'+
+    '<div class="tiny muted" style="margin-top:6px">'+esc(dic.cur.w.cn||'')+' · '+(ok?'继续':'已进错词本')+'</div>'+
+    '<button class="btn block" style="margin-top:14px" data-act="dictNext">下一题</button></div>');
+   save();break;}
+  case 'dictNext':{dic.i++;dictStep();break;}
+  case 'dictAgain':dictStart();break;
+  /* 🏁 备考关卡（能力门验收层） */
+  case 'gateOpen':gateOpen(+a.dataset.i);break;
+  case 'gateRefresh':{ovClose();go('gate');break;}
+  case 'gatePreflight':gatePreflight();break;
+  case 'pfToggle':{
+   if(!st.gate)st.gate={};if(!st.gate.preflight)st.gate.preflight={};
+   const k=a.dataset.k;st.gate.preflight[k]=!st.gate.preflight[k];save();gatePreflight();break;}
+  case 'gateMockStart':{ex.gateMock=true;paperStart();break;}
+  case 'gateBadge':{
+   if(gateBadgeEligible()&&!(st.gate&&st.gate.badgeAt)){
+    if(!st.gate)st.gate={};st.gate.badgeAt=today();save();
+    confetti(50);celebrate('六关全通！','🏆 你已具备参加 KET 的能力');render();}
+   break;}
   /* 🎓 模拟小考（整套卷） */
   case 'paperStart':paperStart();break;
   case 'ppPick':ppPickEvent(a);break;
