@@ -233,6 +233,7 @@ input,textarea{font-family:inherit;font-size:16px;color:var(--text)}
 <script src="data/readers_more.js"></script>
 <script src="data/readers.js"></script>
 <script src="data/exam.js"></script>
+<script src="data/exam_full.js"></script>
 <script>
 /* =========================================================
    英语萌宠乐园  v1.0.0
@@ -390,18 +391,23 @@ function todayReader(){const pool=readersOf(curLevel());if(!pool.length)return n
 function getDay(k){k=k||today();if(!st.day[k]||typeof st.day[k]!=='object')st.day[k]={tasks:{},newIds:[],doneAt:null,onTime:false};return st.day[k];}
 function isOnTime(){const d=new Date();const wd=d.getDay();const h=d.getHours(),mi=d.getMinutes();
  if(wd===0||wd===6)return h<18;return h<20||(h===20&&mi<=30);}
-const APP_VER='v1.15.6';   /* 显示在家长端底部，用来确认平板跑的是不是最新版 */
+const APP_VER='v2.0.0';   /* 显示在家长端底部，用来确认平板跑的是不是最新版 */
 const TASKS=[['vocab','背词','10 分钟 · 新词+复习+听写','📖'],['read','跟读','10 分钟 · 听示范→录音','🎤'],
  ['listen','听力','5 分钟 · 盲听+2 题','🎧'],['diary','说+写','5 分钟 · 说一句写一句','✏️']];
 
 /* ---------- ⑤ 口语：对话在豆包里进行，工作台负责发提示词 / 计时 / 打卡 ---------- */
-/* 五问轮换题库：5 个主题组 × 7 题，每天从每组抽 1 题，7 天内不重复，同日 5 组各错开 2 题 */
+/* 五问轮换题库：5 个主题组 × 14 题 = 70 问，每天从每组抽 1 题，14 天内不重复，同日 5 组各错开 2 题 */
 const SPK_QBANK=[
- ["What is your name?","How old are you?","Where do you live?","Who is in your family?","Have you got a brother or sister?","What does your mum do?","Tell me about your family."],
- ["Do you like your school? Why?","What is your favourite subject?","Who is your favourite teacher?","What is in your schoolbag?","How do you go to school?","What do you do at break time?","How many lessons do you have every day?"],
- ["What is your favourite sport?","Can you swim?","Do you like music? What music?","Can you play a musical instrument?","Do you like drawing?","What do you like to read?","What do you usually do at the weekend?"],
- ["What is your favourite food?","What do you eat for breakfast?","Do you like vegetables?","What is your favourite drink?","Do you help at home? What do you do?","What time do you get up?","What do you do after school?"],
- ["What is your favourite animal?","Do you have a pet?","What is the weather like today?","What is your favourite season?","Do you like rainy days?","Is there a park near your home?","What makes you happy?"]
+ ["What is your name?","How old are you?","Where do you live?","Who is in your family?","Have you got a brother or sister?","What does your mum do?","Tell me about your family.",
+  "What is your full name?","When is your birthday?","How many people are in your family?","What does your dad do?","Do you live in a house or a flat?","Who do you live with?","Tell me about your best friend."],
+ ["Do you like your school? Why?","What is your favourite subject?","Who is your favourite teacher?","What is in your schoolbag?","How do you go to school?","What do you do at break time?","How many lessons do you have every day?",
+  "What time does school start?","Which school day do you like best?","Do you like Maths? Why?","What did you learn yesterday?","Is your classroom big or small?","Do you like your classmates? Why?","What do you want to be when you grow up?"],
+ ["What is your favourite sport?","Can you swim?","Do you like music? What music?","Can you play a musical instrument?","Do you like drawing?","What do you like to read?","What do you usually do at the weekend?",
+  "Which sport do you watch on TV?","Do you like singing?","Have you got a hobby? What is it?","Do you like films? What kind?","Can you ride a bike?","What games do you play with friends?","What did you do last Sunday?"],
+ ["What is your favourite food?","What do you eat for breakfast?","Do you like vegetables?","What is your favourite drink?","Do you help at home? What do you do?","What time do you get up?","What do you do after school?",
+  "What is your favourite fruit?","Do you like cooking?","Who makes dinner at home?","What do you drink with lunch?","Do you clean your room?","What did you eat yesterday?","Do you like ice cream? Why?"],
+ ["What is your favourite animal?","Do you have a pet?","What is the weather like today?","What is your favourite season?","Do you like rainy days?","Is there a park near your home?","What makes you happy?",
+  "Which animal is the most interesting?","Do you like cats or dogs? Why?","What do you wear in winter?","Do you like snow? Why?","Where do you like to go at weekends?","What was the weather like yesterday?","Tell me about a happy day you had."]
 ];
 const SPK_TPL={
  a0:{n:'每日五问',use:'每天换 5 个问题，先敢开口',txt:
@@ -1469,31 +1475,39 @@ function wbStep(){
    🎯 技能训练：KET 真题题型（阅读 Part1/2 · 写作 Part6/7 · 听力笔记填空）
    ========================================================= */
 const EX=window.EXAM||{read1:[],read2:[],write6:[],write7:[],list1:[],list2:[],list3:[]};
+/* 14 Part 全题型键（扩展包可能未加载时也要有空数组，避免 undefined.length） */
+['read3','read4','read5','list4','list5','speak2'].forEach(function(k){if(!EX[k])EX[k]=[];});
 let ex={type:'',set:null,i:0,ok:0,total:0,ans:[]};
 function skillRec(){
  const m=moduleOf(today());
- if(m>=4&&m<=8)return {k:'read',t:'本月是阅读季，先练阅读 Part 1 / Part 2'};
- if(m>=9&&m<=10)return {k:'write',t:'本月是写作季，先练写邮件和看图故事'};
- if(m===11)return {k:'listen',t:'本月是听力季，先练 Part 1 短对话'};
- if(m>=12)return {k:'read',t:'冲刺阶段，哪项弱就练哪项'};
- return {k:'any',t:'现在打基础阶段，先练语法小练，把底子打牢'};
+ if(m>=4&&m<=8)return {k:'read',t:'阅读季：按 Part 1→2→3→4→5 顺序，把官方 5 个 Part 练全'};
+ if(m>=9&&m<=10)return {k:'write',t:'写作季：Part 6 邮件 + Part 7 看图故事，对照官方评分标准'};
+ if(m===11)return {k:'listen',t:'听力季：Part 1→2→3→4→5 五个 Part 全练'};
+ if(m>=12)return {k:'any',t:'冲刺阶段：完整模拟卷 + 口语 Part 2，哪项弱补哪项'};
+ return {k:'any',t:'基础阶段：语法清单 + 口语 Part 1，把底子打牢'};
 }
 function skillMenu(){
  const rec=skillRec().k;
  const items=[
-  {k:'paper',n:'模拟小考（整套卷）',d:'4 部分连做 · 计时出成绩单',icon:'🎓',n0:null},
-  {k:'grammar',n:'语法小练（带解析）',d:'50 题 · 10 个语法点 · 答完讲为什么',icon:'📐',n0:EX.grammar.length},
-  {k:'read1',n:'阅读 Part 1 标识 / 短信',d:'6 题 · 看短文本选主旨',icon:'📕',n0:EX.read1.length},
-  {k:'read2',n:'阅读 Part 2 三短文匹配',d:'7 题 · A / B / C 三选一',icon:'📗',n0:EX.read2.length},
-  {k:'write6',n:'写作 Part 6 邮件 / 便条',d:'25 词 · 三个要点写全',icon:'✉️',n0:EX.write6.length},
-  {k:'write7',n:'写作 Part 7 看图故事',d:'35 词 · 三幅图串成故事',icon:'🖼️',n0:EX.write7.length},
-  {k:'list1',n:'听力 Part 1 短对话选图',d:'5 题 · 听一段选一张图',icon:'🎧',n0:EX.list1.length},
-  {k:'list2',n:'听力 Part 2 笔记填空',d:'5 空 · 抓数字、日期、价格',icon:'🎧',n0:EX.list2.length},
-  {k:'list3',n:'听力 Part 3 长对话选答案',d:'5 题 · 听一段对话答 5 题',icon:'🎧',n0:EX.list3.length}
+  {k:'paper',n:'🎓 全真模拟卷',d:'阅读+听力+写作+口语 · 计时出成绩单',icon:'🎓',n0:null},
+  {k:'speak2',n:'口语 Part 2 看图讨论',d:'说喜好+理由 · 录音 · 官方四维自评',icon:'🗣️',n0:EX.speak2.length},
+  {k:'grammar',n:'语法清单（带解析）',d:'A2 语法点逐个过 · 答完讲为什么',icon:'📐',n0:EX.grammar.length},
+  {k:'read1',n:'阅读 P1 标识 / 短信',d:'6 题 · 看短文本选主旨',icon:'📕',n0:EX.read1.length},
+  {k:'read2',n:'阅读 P2 三短文匹配',d:'7 题 · A / B / C 三选一',icon:'📗',n0:EX.read2.length},
+  {k:'read3',n:'阅读 P3 长文理解',d:'5 题 · 读一篇文章答细节题',icon:'📘',n0:EX.read3.length},
+  {k:'read4',n:'阅读 P4 多选完形',d:'6 空 · 上下文选词',icon:'📙',n0:EX.read4.length},
+  {k:'read5',n:'阅读 P5 一词填空',d:'6 空 · 每空只写一个词',icon:'📓',n0:EX.read5.length},
+  {k:'write6',n:'写作 P6 邮件 / 便条',d:'25 词 · 三个要点写全',icon:'✉️',n0:EX.write6.length},
+  {k:'write7',n:'写作 P7 看图故事',d:'35 词 · 三幅图串成故事',icon:'🖼️',n0:EX.write7.length},
+  {k:'list1',n:'听力 P1 短对话选图',d:'5 题 · 听一段选一张图',icon:'🎧',n0:EX.list1.length},
+  {k:'list2',n:'听力 P2 笔记填空',d:'5 空 · 抓数字、日期、价格',icon:'🎧',n0:EX.list2.length},
+  {k:'list3',n:'听力 P3 长对话选答案',d:'5 题 · 听一段对话答 5 题',icon:'🎧',n0:EX.list3.length},
+  {k:'list4',n:'听力 P4 独白抓主旨',d:'5 题 · 听一段独白抓关键信息',icon:'🎧',n0:EX.list4.length},
+  {k:'list5',n:'听力 P5 人物信息匹配',d:'5 题 · 听一段对话连人物和信息',icon:'🎧',n0:EX.list5.length}
  ];
  let h='<div class="wcard" style="text-align:center"><div style="font-size:32px">🎯</div>'+
-  '<div style="font-size:17px;font-weight:800;margin-top:4px">KET 真题题型训练</div>'+
-  '<div class="tiny muted" style="margin-top:4px">'+skillRec().t+'</div></div>';
+  '<div style="font-size:17px;font-weight:800;margin-top:4px">KET 全真题型训练 · 14 Part</div>'+
+  '<div class="tiny muted" style="margin-top:4px">'+skillRec().t+'<br>均为自制模拟题，非剑桥真题</div></div>';
  h+='<div class="sec-t">选一项</div><div class="card" style="padding:12px 14px">';
  items.forEach(it=>{
   const hot=(it.k==='paper'||it.k==='grammar'||rec==='any'||(rec==='read'&&it.k.indexOf('read')===0)||(rec==='write'&&it.k.indexOf('write')===0)||(rec==='listen'&&it.k.indexOf('list')===0));
@@ -1511,11 +1525,13 @@ function exLog(type,score,n){if(!st.examLog)st.examLog={};const a=st.examLog[typ
 function exStart(type){
  if(type==='paper'){paperIntro();return;}
  ex={type:type,set:null,i:0,ok:0,total:0,ans:[]};
- const pool=({grammar:EX.grammar,read1:EX.read1,read2:EX.read2,write6:EX.write6,write7:EX.write7,list1:EX.list1,list2:EX.list2,list3:EX.list3})[type]||[];
+ const pool=EX[type]||[];
  if(!pool.length){toast('素材还没准备好');return;}
  const done=(st.examLog&&st.examLog[type]||[]).length;
  ex.set=pool[done%pool.length];
- ({grammar:exG,read1:exR1,read2:exR2,write6:exW6,write7:exW7,list1:exL1,list2:exL2,list3:exL3})[type]();
+ const fn={grammar:exG,read1:exR1,read2:exR2,read3:exR3,read4:exR4,read5:exR5,
+  write6:exW6,write7:exW7,list1:exL1,list2:exL2,list3:exL3,list4:exL4,list5:exL5,speak2:exSP2}[type];
+ if(fn)fn();
 }
 /* ---- 语法小练：答完给一句解析，再进下一题 ---- */
 function exG(){
@@ -1722,24 +1738,212 @@ function l2Check(){
 }
 
 /* =========================================================
+   阅读 P3/P4/P5 + 听力 P4/P5 + 口语 P2 渲染（A2 官方题型）
+   ========================================================= */
+/* 通用：一篇材料 + 三选一逐题（阅读 P3 长文） */
+function exMC(title,icon,tip,bodyFn,act,doneTip){
+ const s=ex.set;
+ if(ex.i>=s.qs.length)return exResult(ex.ok,s.qs.length,'',doneTip||'做错的再看一遍原文');
+ const q=s.qs[ex.i];
+ ov(icon+' '+title,'','',6);
+ ovBodySet('<div class="tiny muted" style="text-align:center;margin-bottom:8px">第 '+(ex.i+1)+' / '+s.qs.length+' 题 · '+esc(tip)+'</div>'+
+  bodyFn(s)+
+  '<div class="card" style="margin-top:10px"><div style="font-weight:700;margin-bottom:8px">'+esc(q.q)+'</div>'+
+  q.o.map((o,i)=>'<button class="opt mcOpt" data-act="'+act+'" data-i="'+i+'">'+esc(o)+'</button>').join('')+'</div>');
+}
+function mcPickEvent(el){
+ const q=ex.set.qs[ex.i],i=+el.dataset.i,ok=(i===q.a);ex.total++;if(ok)ex.ok++;
+ el.parentNode.querySelectorAll('.mcOpt').forEach(x=>x.classList.remove('ok','bad'));
+ el.classList.add(ok?'ok':'bad');
+ if(!ok){const right=el.parentNode.querySelectorAll('.mcOpt')[q.a];if(right)right.classList.add('ok');}
+ const t=ex.type;
+ setTimeout(()=>{ex.i++;({read3:exR3,read4:exR4,list4:exL4,list5:exL5})[t]();},ok?520:1100);
+}
+function exR3(){exMC('阅读 Part 3','📘','读一篇长文，答 5 道细节题',
+ s=>'<div class="card" style="padding:12px 14px;max-height:210px;overflow:auto"><div style="font-size:13px;line-height:1.7;white-space:pre-wrap">'+esc(s.text)+'</div></div>','mcPick','先找原文对应的句子，再看选项');}
+/* 阅读 P4 多选完形：显示全文挖空 + 逐题三选一 */
+function clozeText(s){
+ const mp={};s.qs.forEach(q=>mp[q.q]='___('+q.q+')');
+ return s.text.replace(/\((\d+)\)___/g,function(m,n){return '___('+n+')';});
+}
+function exR4(){exMC('阅读 Part 4','📙','读短文，为 6 个空选词',
+ s=>'<div class="card" style="padding:12px 14px;max-height:200px;overflow:auto"><div style="font-size:13px;line-height:1.8;white-space:pre-wrap">'+esc(clozeText(s))+'</div></div>','mcPick','把选项放回原文读一遍，通顺才对');}
+/* 阅读 P5 一词填空：显示全文 + 每题一个输入框 */
+function exR5(){
+ const s=ex.set;
+ if(!ex.ans||ex.ans.length!==s.qs.length)ex.ans=new Array(s.qs.length).fill('');
+ ov('📓 阅读 Part 5','','',6);
+ let h='<div class="tiny muted" style="text-align:center;margin-bottom:8px">'+esc(s.title)+' · 每空只写一个词</div>'+
+  '<div class="card" style="padding:12px 14px;max-height:180px;overflow:auto"><div style="font-size:13px;line-height:1.8;white-space:pre-wrap">'+esc(clozeText(s))+'</div></div>'+
+  '<div class="card" style="padding:12px 14px;margin-top:10px">';
+ s.qs.forEach((q,i)=>{
+  h+='<div style="margin-bottom:10px"><b style="font-size:13px">'+(i+1)+'. '+esc(q.before)+' ___ '+esc(q.after)+'</b>'+
+   '<input id="r5i'+i+'" autocomplete="off" autocapitalize="off" spellcheck="false" value="'+esc(ex.ans[i]||'')+'" style="width:100%;margin-top:5px;padding:9px 11px;border:2px solid var(--line);border-radius:11px;font-size:15px" placeholder="一个单词"></div>';
+ });
+ h+='<button class="btn block" data-act="r5Check">对答案</button></div>';
+ ovBodySet(h);
+}
+function r5Check(){
+ const s=ex.set;let ok=0;const res=[];
+ s.qs.forEach((q,i)=>{
+  const el=document.getElementById('r5i'+i);const v=(el?el.value||'':'').trim().toLowerCase().replace(/[^\w'-]/g,'');
+  const a=String(q.a).toLowerCase().replace(/[^\w'-]/g,'');
+  const good=(v===a);if(good)ok++;
+  res.push({n:i+1,a:q.a,v:el?el.value:'',ok:good});
+ });
+ exLog('read5',Math.round(ok/s.qs.length*100),s.qs.length);
+ ovBodySet('<div class="wcard" style="text-align:center"><div style="font-size:38px">'+(ok===s.qs.length?'🎉':(ok>=4?'👍':'💪'))+'</div>'+
+  '<div style="font-size:22px;font-weight:900;margin-top:6px">'+ok+' / '+s.qs.length+'</div></div>'+
+  '<div class="card" style="padding:12px 14px">'+res.map(r=>'<div class="list-item"><div class="t"><b>第 '+r.n+' 空</b><span class="pill '+(r.ok?'g':'y')+'">'+esc(r.a)+'</span></div>'+
+   (r.ok?'': '<div class="tiny muted">你写的：'+esc(r.v||'（空）')+'</div>')+'</div>').join('')+
+  '<div class="tiny muted" style="margin-top:6px">Part 5 常考冠词、介词、代词、连词，答案通常只有一个词。</div></div>'+
+  '<button class="btn block" style="margin-top:12px" data-act="skill">再练一项</button>'+
+  '<button class="btn o block" style="margin-top:8px" data-act="r5Again">再做一次</button>');
+ save();confetti(ok>=4?22:10);
+}
+/* 听力 P4：5 段短独白逐题三选一 */
+function exL4(){
+ const s=ex.set;
+ if(ex.i>=s.qs.length)return exResult(ex.ok,s.qs.length,'','抓关键词：谁、在哪、为什么');
+ const q=s.qs[ex.i];
+ ov('🎧 听力 Part 4','','',5);
+ ovBodySet('<div class="tiny muted" style="text-align:center;margin-bottom:8px">第 '+(ex.i+1)+' / '+s.qs.length+' 题 · 听一段独白，抓主旨</div>'+
+  '<div class="card" style="padding:12px 14px;text-align:center"><button class="btn o" data-act="l4Play">🔊 再听一遍</button></div>'+
+  '<div class="card" style="padding:12px 14px;margin-top:10px"><div style="font-weight:700;margin-bottom:8px">'+esc(q.q)+'</div>'+
+  q.o.map((o,i)=>'<button class="opt mcOpt" data-act="mcPick" data-i="'+i+'">'+esc(o)+'</button>').join('')+'</div>');
+ setTimeout(()=>lSay(q.mono),400);
+}
+/* 听力 P5：整段听一次 + 5 道匹配题 */
+function exL5(){
+ const s=ex.set;
+ ov('🎧 听力 Part 5','','',5);
+ let h='<div class="tiny muted" style="text-align:center;margin-bottom:8px">'+esc(s.title)+' · 听完整段，把人物和信息连起来</div>'+
+  '<div class="card" style="padding:12px 14px;text-align:center"><button class="btn o" data-act="l5Play">🔊 再听一遍整段</button></div>'+
+  '<div class="card" style="padding:12px 14px;margin-top:10px">';
+ s.qs.forEach((q,i)=>{
+  h+='<div style="margin-bottom:14px"><div style="font-weight:700;font-size:14px;margin-bottom:6px">'+(i+1)+'. '+esc(q.q)+'</div>'+
+   q.o.map((o,j)=>'<button class="opt l5opt" data-act="l5Pick" data-q="'+i+'" data-i="'+j+'" style="display:block;width:100%;text-align:left;margin-top:5px">'+esc(o)+'</button>').join('')+'</div>';
+ });
+ h+='<button class="btn block" data-act="l5Check">对答案</button></div>';
+ ovBodySet(h);
+ ex.ans=new Array(s.qs.length).fill(-1);
+ setTimeout(()=>lSay(s.mono),400);
+}
+function l5Check(){
+ const s=ex.set;let ok=0;const res=[];
+ s.qs.forEach((q,i)=>{const a=ex.ans[i],good=(a===q.a);if(good)ok++;
+  res.push({q:q.q,right:q.o[q.a],pick:a>=0?q.o[a]:'（没选）',ok:good});});
+ exLog('list5',Math.round(ok/s.qs.length*100),s.qs.length);
+ ovBodySet('<div class="wcard" style="text-align:center"><div style="font-size:38px">'+(ok===s.qs.length?'🎉':(ok>=3?'👍':'💪'))+'</div>'+
+  '<div style="font-size:22px;font-weight:900;margin-top:6px">'+ok+' / '+s.qs.length+'</div></div>'+
+  '<div class="card" style="padding:12px 14px">'+res.map(r=>'<div style="margin-bottom:10px;border-bottom:1px solid var(--line);padding-bottom:8px">'+
+   '<div style="font-size:13px;font-weight:700">'+esc(r.q)+'</div>'+
+   '<div class="tiny" style="margin-top:4px">正确：<span class="pill g">'+esc(r.right)+'</span></div>'+
+   (r.ok?'':'<div class="tiny muted" style="margin-top:3px">你选的：'+esc(r.pick)+'</div>')+'</div>').join('')+'</div>'+
+  '<button class="btn block" style="margin-top:12px" data-act="skill">再练一项</button>'+
+  '<button class="btn o block" style="margin-top:8px" data-act="l5Again">这套再听一次</button>');
+ save();confetti(ok>=3?22:10);
+}
+/* 口语 Part 2：看图讨论 + 录音 + 官方四维自评 */
+let sp2=null;
+/* 口语 Part 2 官方四维：Grammar & Vocabulary / Pronunciation / Interactive Communication / Global Achievement */
+const S2_DIMS=[['gv','语法与词汇','句子对、词用得准'],['pron','发音','能听懂、不为难对方'],['ic','互动交流','说得多、能接话'],['ga','整体表现','把意思说清楚']];
+function exSP2(){
+ const s=ex.set;
+ sp2={set:s,dim:0,rate:{gv:null,pron:null,ic:null,ga:null},blob:null,start:0};
+ ov('🗣️ 口语 Part 2 看图讨论','','',5);
+ let h='<div class="tiny muted" style="text-align:center;margin-bottom:8px">话题：'+esc(s.topic)+' · 官方 Part 2：看图讨论 + 说理由</div>'+
+  '<div class="card" style="padding:12px 14px"><div class="tiny muted" style="margin-bottom:8px">考官给三张图，围绕它们聊</div>'+
+  s.pics.map((p,i)=>'<div class="list-item"><div class="t"><b>图 '+(i+1)+'</b><span>'+esc(p)+'</span></div></div>').join('')+'</div>'+
+  '<div class="card" style="padding:12px 14px;margin-top:10px"><b>要回答的问题</b>'+
+  s.qs.map((q,i)=>'<div class="tiny" style="margin-top:6px;line-height:1.7">'+(i+1)+'. '+esc(q)+'</div>').join('')+'</div>'+
+  '<div class="card" style="padding:12px 14px;margin-top:10px"><div class="tiny muted">示范回答（先说喜欢哪一个 + because 说理由）</div>'+
+  '<div style="font-size:13px;line-height:1.7;margin-top:6px">'+esc(s.model)+'</div>'+
+  '<div class="tiny" style="margin-top:8px;color:var(--peach-d)">💡 '+esc(s.tip)+'</div></div>'+
+  (canRec()?'<button class="btn block" style="margin-top:10px" data-act="s2Rec">🎤 录音说 30 秒（可回放给家长）</button>':
+    '<div class="tiny muted" style="margin-top:10px;text-align:center">设备不支持录音，可直接做四维自评</div>')+
+  '<div id="s2Box"></div>';
+ ovBodySet(h);
+}
+function s2RecGo(){
+ if(!canRec()){toast('设备不支持录音');return;}
+ startRec().then(ok=>{
+  if(!ok)return;
+  sp2.start=Date.now();
+  toast('开始录音，说 30 秒左右，再点结束录音');
+  const box=document.getElementById('s2Box');
+  if(box&&!box.querySelector('[data-act="s2Stop"]')){
+   const b=document.createElement('button');b.className='btn block';
+   b.style.cssText='margin-top:8px;background:var(--peach-d);color:#fff';
+   b.dataset.act='s2Stop';b.textContent='⏹ 结束录音';box.appendChild(b);}
+ });
+}
+function s2RecStop(){
+ stopRec().then(blob=>{
+  const secs=Math.max(1,Math.round((Date.now()-sp2.start)/1000));
+  if(blob){sp2.blob=blob;saveReadRecorder(blob,{rid:'s2-'+ex.set.id,secs:secs,score:null,kind:'speak2'});}
+  const box=document.getElementById('s2Box');
+  if(box)box.innerHTML='<div class="card" style="margin-top:10px;padding:12px 14px"><b>录好了 · '+secs+' 秒</b>'+
+   (blob?audioTag(blob):'')+'<div class="tiny muted" style="margin-top:6px">已保存到家长周报，可回放听孩子怎么说。</div></div>'+
+   '<button class="btn block" style="margin-top:10px" data-act="s2Rate">下一步：四维自评</button>';
+ });
+}
+function s2RateUI(){
+ const s=sp2.set,d=sp2.dim;
+ if(d>=S2_DIMS.length){
+  const r=sp2.rate,total=S2_DIMS.reduce((a,x)=>a+(r[x[0]]||0),0);
+  const full=S2_DIMS.every(x=>r[x[0]]!=null);
+  if(full){if(!st.examLog)st.examLog={};if(!st.examLog.speak2)st.examLog.speak2=[];
+   st.examLog.speak2.push({d:today(),s:Math.round(total/20*100),topic:s.id});save();}
+  ovBodySet('<div class="wcard" style="text-align:center"><div style="font-size:38px">'+(total>=15?'🌟':(total>=10?'👍':'💪'))+'</div>'+
+   '<div style="font-size:22px;font-weight:900;margin-top:6px">'+(full?total+' / 20':'已评 '+d+' / 4 项')+'</div>'+
+   '<div class="tiny muted" style="margin-top:6px">'+(total>=15?'达到 A2 表现，继续保持':(total>=10?'接近 A2，把弱项再练一轮':'先看示范，再录一次试试'))+'</div></div>'+
+   '<div class="card" style="padding:12px 14px">'+S2_DIMS.map(x=>'<div class="list-item"><div class="t"><b>'+x[1]+'</b><span>'+(r[x[0]]==null?'未评':r[x[0]]+' / 5')+'</span></div></div>').join('')+'</div>'+
+   '<button class="btn block" style="margin-top:12px" data-act="skill">再练一个话题</button>'+
+   '<button class="btn o block" style="margin-top:8px" data-act="s2Again">这个话题再说一次</button>');
+  return;
+ }
+ const dim=S2_DIMS[d];
+ ovBodySet('<div class="tiny muted" style="text-align:center;margin-bottom:10px">官方口语评分 · 第 '+(d+1)+' / 4 项</div>'+
+  '<div class="card" style="padding:14px"><div style="font-size:18px;font-weight:800">'+dim[1]+'</div>'+
+  '<div class="tiny muted" style="margin-top:6px">'+dim[2]+'</div>'+
+  '<div class="tiny" style="margin-top:10px;line-height:1.8">'+
+  '<b>5 分</b>：控制得好、词汇够用、几乎不用提示<br>'+
+  '<b>3 分</b>：基本能说清，需要一些提示（A2 及格线）<br>'+
+  '<b>1 分</b>：只会单个词，经常听不懂</div></div>'+
+  '<div class="card" style="padding:12px 14px;margin-top:10px"><b>给这次表现打分</b><div style="margin-top:8px">'+
+  [0,1,2,3,4,5].map(n=>'<button class="btn '+(sp2.rate[dim[0]]===n?'':'o ')+'sm" data-act="s2SetRate" data-n="'+n+'" style="margin:3px 5px 3px 0">'+n+'</button>').join('')+
+  '</div></div><button class="btn block" style="margin-top:10px" data-act="s2Next">'+(d===3?'看结果':'下一项')+'</button>');
+}
+
+/* =========================================================
    🎓 模拟小考：整套卷（阅读 + 听力 + 写作，分项出成绩单）
    独立于单题训练，不写各题型 examLog，只在最后记一条 paper 成绩
    ========================================================= */
 const PAPER_SECS=[
- {k:'read1',name:'阅读 Part 1',icon:'📕',tip:'看标识 / 短文本，选答案',need:6},
- {k:'list1',name:'听力 Part 1',icon:'🎧',tip:'听一段短对话，选图片',need:5},
- {k:'list3',name:'听力 Part 3',icon:'🎧',tip:'听一段长对话，答 5 题',need:5},
- {k:'write6',name:'写作 Part 6',icon:'✉️',tip:'写一封 25 词以上的邮件',need:1}
+ {k:'read1',name:'阅读 P1',icon:'📕',tip:'6 段短文本，选主旨',need:6},
+ {k:'read2',name:'阅读 P2',icon:'📗',tip:'7 个问题配 3 篇短文',need:7},
+ {k:'read3',name:'阅读 P3',icon:'📘',tip:'读一篇长文，答 5 题',need:5},
+ {k:'read4',name:'阅读 P4',icon:'📙',tip:'6 空多选完形',need:6},
+ {k:'read5',name:'阅读 P5',icon:'📓',tip:'6 空一词填空',need:6},
+ {k:'list1',name:'听力 P1',icon:'🎧',tip:'5 段短对话，选图片',need:5},
+ {k:'list2',name:'听力 P2',icon:'🎧',tip:'听独白，填 5 个空',need:5},
+ {k:'list3',name:'听力 P3',icon:'🎧',tip:'听长对话，答 5 题',need:5},
+ {k:'list4',name:'听力 P4',icon:'🎧',tip:'5 段独白，抓主旨',need:5},
+ {k:'list5',name:'听力 P5',icon:'🎧',tip:'听对话，连人物信息',need:5},
+ {k:'write6',name:'写作 P6',icon:'✉️',tip:'写一封 25 词以上的邮件',need:1},
+ {k:'write7',name:'写作 P7',icon:'🖼️',tip:'三幅图写 35 词故事',need:1},
+ {k:'speak2',name:'口语 P2',icon:'🗣️',tip:'看图讨论 + 说理由',need:1}
 ];
 function paperIntro(){
  const done=(st.examLog&&st.examLog.paper||[]).length;
  let h='<div class="wcard" style="text-align:center"><div style="font-size:32px">🎓</div>'+
-  '<div style="font-size:17px;font-weight:800;margin-top:4px">模拟小考 · 整套卷</div>'+
-  '<div class="tiny muted" style="margin-top:6px">像考试一样连做 4 部分，最后出一张成绩单</div></div>';
+  '<div style="font-size:17px;font-weight:800;margin-top:4px">全真模拟卷 · 官方 13 Part</div>'+
+  '<div class="tiny muted" style="margin-top:6px">阅读 5 + 听力 5 + 写作 2 + 口语 1 · 连做后出成绩单<br>全为自制模拟题，非剑桥真题</div></div>';
  h+='<div class="card" style="padding:12px 14px">';
  PAPER_SECS.forEach((s,i)=>{h+='<div class="list-item"><div class="t"><b>'+s.icon+' 第 '+(i+1)+' 部分 · '+s.name+'</b><span>'+s.tip+'</span></div></div>';});
  h+='</div><div class="card" style="padding:12px 14px"><div class="tiny" style="line-height:1.9">'+
-  '· 客观题 16 道，按答对题数给分<br>· 写作不自动打分，家长端能看到写了什么<br>· 建议 20 分钟，可随时暂停<br>· 每次抽的题不一样（已考 '+(done?done+' 次':'0 次')+'）</div>'+
+  '· 阅读 P1–P5 + 听力 P1–P5 共 47 道客观题，按答对题数给分<br>· 写作 P6/P7 不自动打分，家长端能看到写了什么<br>· 口语 P2 需家长按官方四维打分<br>· 建议分两次完成，可随时暂停<br>· 每次抽的题不一样（已考 '+(done?done+' 次':'0 次')+'）</div>'+
   '<button class="btn block" style="margin-top:12px" data-act="paperStart">开始考试</button></div>';
  ov('🎓 模拟小考',h,'',0);
 }
@@ -1756,8 +1960,93 @@ function paperSection(){
  const done=(st.examLog&&st.examLog.paper||[]).length;
  ex.set=pool[done%pool.length];
  ex.i=0;p.qIdx=0;
- p.secs[p.idx].total=(sec.k==='write6')?1:ex.set.qs.length;
- ({read1:paperR1,list1:paperL1,list3:paperL3,write6:paperW6})[sec.k]();
+ p.secs[p.idx].total=(sec.k==='write6'||sec.k==='write7'||sec.k==='speak2')?1:ex.set.qs.length;
+ if(sec.k==='write6')return paperW6();
+ if(sec.k==='write7')return paperW7();
+ if(sec.k==='speak2')return paperS2();
+ if(sec.k==='read2')return paperR2();
+ if(sec.k==='read3')return paperR3();
+ if(sec.k==='read4')return paperR4();
+ if(sec.k==='read5')return paperR5();
+ if(sec.k==='list2')return paperL2();
+ if(sec.k==='list4')return paperL4();
+ if(sec.k==='list5')return paperL5();
+ ({read1:paperR1,list1:paperL1,list3:paperL3})[sec.k]();
+}
+/* 全真卷新增部分渲染 */
+function paperMC(bodyFn){
+ const q=ex.set.qs[ex.i],s=ex.paper.secs[ex.paper.idx];
+ ov(s.icon+' '+s.name,'','',6);
+ ovBodySet(paperHead()+bodyFn(ex.set)+
+  '<div class="card" style="margin-top:10px"><div style="font-weight:700;margin-bottom:8px">'+esc(q.q)+'</div>'+
+  q.o.map((o,i)=>'<button class="opt ppOpt" data-act="ppMC" data-i="'+i+'">'+esc(o)+'</button>').join('')+'</div>');
+}
+function paperR2(){
+ const s=ex.set,q=s.qs[ex.i],sec=ex.paper.secs[ex.paper.idx];
+ ov(sec.icon+' '+sec.name,'','',6);
+ let h=paperHead()+'<div class="card" style="padding:12px 14px;max-height:190px;overflow:auto">'+
+  s.texts.map(t=>'<div style="margin-bottom:8px"><b>'+t.k+'. </b><span style="font-size:13px;line-height:1.6">'+esc(t.t)+'</span></div>').join('')+'</div>'+
+  '<div class="card" style="margin-top:10px"><div style="font-weight:700;margin-bottom:8px">'+esc(q.q)+'</div>'+
+  s.texts.map((t,i)=>'<button class="opt ppOpt" data-act="ppR2Pick" data-i="'+i+'">'+t.k+'</button>').join('')+'</div>';
+ ovBodySet(h);
+}
+function paperR3(){paperMC(s=>'<div class="card" style="padding:12px 14px;max-height:200px;overflow:auto"><div style="font-size:13px;line-height:1.7;white-space:pre-wrap">'+esc(s.text)+'</div></div>');}
+function paperR4(){paperMC(s=>'<div class="card" style="padding:12px 14px;max-height:190px;overflow:auto"><div style="font-size:13px;line-height:1.8;white-space:pre-wrap">'+esc(clozeText(s))+'</div></div>');}
+function paperR5(){
+ const s=ex.set,sec=ex.paper.secs[ex.paper.idx];
+ if(!ex.ans||ex.ans.length!==s.qs.length)ex.ans=new Array(s.qs.length).fill('');
+ ov(sec.icon+' '+sec.name,'','',6);
+ let h=paperHead()+'<div class="card" style="padding:12px 14px;max-height:160px;overflow:auto"><div style="font-size:13px;line-height:1.8;white-space:pre-wrap">'+esc(clozeText(s))+'</div></div><div class="card" style="padding:12px 14px;margin-top:10px">';
+ s.qs.forEach((q,i)=>{h+='<div style="margin-bottom:9px"><b style="font-size:13px">'+(i+1)+'. '+esc(q.before)+' ___ '+esc(q.after)+'</b>'+
+  '<input id="pr5'+i+'" style="width:100%;margin-top:4px;padding:9px 11px;border:2px solid var(--line);border-radius:11px;font-size:15px" placeholder="一个单词"></div>';});
+ h+='<button class="btn block" data-act="ppR5Check">这部分做完</button></div>';
+ ovBodySet(h);
+}
+function paperL2(){
+ const s=ex.set,sec=ex.paper.secs[ex.paper.idx];
+ ov(sec.icon+' '+sec.name,'','',5);
+ let h=paperHead()+'<div class="card" style="padding:12px 14px;text-align:center"><button class="btn o" data-act="l2Play">🔊 再听一遍</button></div><div class="card" style="padding:12px 14px;margin-top:10px">';
+ s.notes.forEach((nt,i)=>{h+='<div style="margin-bottom:9px"><b style="font-size:13px">'+esc(nt.q)+'</b>'+
+  '<input id="pl2'+i+'" style="width:100%;margin-top:4px;padding:9px 11px;border:2px solid var(--line);border-radius:11px;font-size:15px" placeholder="写下听到内容"></div>';});
+ h+='<button class="btn block" data-act="ppL2Check">这部分做完</button></div>';
+ ovBodySet(h);setTimeout(()=>say(s.mono,0.8,{}),400);
+}
+function paperL4(){paperMC(s=>'');setTimeout(()=>lSay(ex.set.qs[ex.i].mono),400);}
+function paperL5(){
+ const s=ex.set,sec=ex.paper.secs[ex.paper.idx];
+ ov(sec.icon+' '+sec.name,'','',5);
+ if(!ex.ans||ex.ans.length!==s.qs.length)ex.ans=new Array(s.qs.length).fill(-1);
+ let h=paperHead()+'<div class="card" style="padding:12px 14px;text-align:center"><button class="btn o" data-act="ppL5Play">🔊 再听一遍整段</button></div><div class="card" style="padding:12px 14px;margin-top:10px">';
+ s.qs.forEach((q,i)=>{h+='<div style="margin-bottom:13px"><div style="font-weight:700;font-size:14px;margin-bottom:5px">'+(i+1)+'. '+esc(q.q)+'</div>'+
+  q.o.map((o,j)=>'<button class="opt ppL5opt" data-act="ppL5Pick" data-q="'+i+'" data-i="'+j+'" style="display:block;width:100%;text-align:left;margin-top:4px">'+esc(o)+'</button>').join('')+'</div>';});
+ h+='<button class="btn block" data-act="ppL5Check">这部分做完</button></div>';
+ ovBodySet(h);setTimeout(()=>lSay(s.mono),400);
+}
+function paperW7(){
+ const s=ex.set,sec=ex.paper.secs[ex.paper.idx];
+ ov(sec.icon+' '+sec.name,'','',8);
+ ovBodySet(paperHead()+
+  '<div class="card" style="padding:14px"><div style="font-weight:700;margin-bottom:8px">三幅图（按顺序写故事）</div>'+
+  s.pics.map((p,i)=>'<div class="tiny" style="margin-bottom:6px;line-height:1.6">'+(i+1)+'. '+esc(p)+'</div>').join('')+'</div>'+
+  '<div class="card" style="padding:12px 14px;margin-top:10px"><div class="tiny muted" style="margin-bottom:6px">用过去时串起来，至少 35 词</div>'+
+  '<textarea id="wIn" rows="6" style="width:100%;padding:12px;border:2px solid var(--line);border-radius:11px;font-size:15px" placeholder="One day ..."></textarea>'+
+  '<div class="tiny muted" id="wCount" style="margin-top:6px">0 词 · 需要 35 词</div>'+
+  '<button class="btn block" style="margin-top:10px" data-act="paperWrite">交卷</button></div>');
+ const ta=document.getElementById('wIn');
+ if(ta)ta.oninput=function(){const n=(ta.value||'').trim().split(/\s+/).filter(Boolean).length;
+  const e=document.getElementById('wCount');if(e)e.innerHTML=n+' 词 · 需要 35 词'+(n>=35?' ✅':'');};
+}
+function paperS2(){
+ const s=ex.set,sec=ex.paper.secs[ex.paper.idx];
+ ov(sec.icon+' '+sec.name,'','',5);
+ let h=paperHead()+'<div class="card" style="padding:12px 14px"><div style="font-weight:700">'+esc(s.topic)+'</div>'+
+  s.pics.map((p,i)=>'<div class="tiny" style="margin-top:6px">'+(i+1)+'. '+esc(p)+'</div>').join('')+'</div>'+
+  '<div class="card" style="padding:12px 14px;margin-top:10px">'+
+  '口试题不能自动判分。请对着家长或录音说出答案（先喜好 + because 理由），家长按官方四维打 0–5 分。<br>'+
+  s.qs.map((q,i)=>'<div class="tiny" style="margin-top:6px">'+(i+1)+'. '+esc(q)+'</div>').join('')+
+  '<div class="tiny muted" style="margin-top:8px">示范：'+esc(s.model)+'</div>'+
+  '<button class="btn block" style="margin-top:10px" data-act="ppS2Done">这部分做完</button></div>';
+ ovBodySet(h);
 }
 function paperHead(){
  const p=ex.paper,sec=p.secs[p.idx],el=document.getElementById('ovRight');
@@ -1811,9 +2100,13 @@ function paperW6(){
  if(ta)ta.oninput=function(){const n=(ta.value||'').trim().split(/\s+/).filter(Boolean).length;
   const e=document.getElementById('wCount');if(e){e.innerHTML=n+' 词 · '+(n>=25?'<b style="color:#3E8E5A">够了</b>':'还差 '+(25-n)+' 词');}};
 }
-function paperRenderCurrent(){
- const p=ex.paper,k=p.secs[p.idx].k;
- ({read1:paperR1,list1:paperL1,list3:paperL3,write6:paperW6})[k]();
+function paperRenderCurrent(){paperSectionRender();}
+function paperSectionRender(){
+ const k=ex.paper.secs[ex.paper.idx].k;
+ const map={read1:paperR1,read2:paperR2,read3:paperR3,read4:paperR4,read5:paperR5,
+  list1:paperL1,list2:paperL2,list3:paperL3,list4:paperL4,list5:paperL5,
+  write6:paperW6,write7:paperW7,speak2:paperS2};
+ if(map[k])map[k]();
 }
 function ppAdvance(add){
  const p=ex.paper,sec=p.secs[p.idx];
@@ -1839,11 +2132,12 @@ function ppL3CheckEvent(){
 function paperWriteEvent(){
  const ta=document.getElementById('wIn'),t=(ta?ta.value||'':'').trim();
  const n=t.split(/\s+/).filter(Boolean).length;
+ const k=ex.paper.secs[ex.paper.idx].k,need=(k==='write7'?35:25);
  if(n<8){toast('再写长一点，至少 8 个词');return;}
  const p=ex.paper;p.secs[p.idx].text=t;
- p.secs[p.idx].score=n>=25?100:Math.round(n/25*100);
+ p.secs[p.idx].score=n>=need?100:Math.round(n/need*100);
  if(!st.writing)st.writing=[];
- st.writing.push({d:today(),kind:'write6',tip:ex.set?ex.set.id:'paper',text:t,words:n});
+ st.writing.push({d:today(),kind:k,tip:ex.set?ex.set.id:'paper',text:t,words:n});
  if(st.writing.length>80)st.writing.shift();
  if(!st.examLog)st.examLog={};
  (st.examLog.paperWrite=st.examLog.paperWrite||[]).push({d:today(),n:n});
@@ -1852,7 +2146,7 @@ function paperWriteEvent(){
 function paperResult(){
  const p=ex.paper;
  const secs=p.secs.filter(s=>s.total>0);
- const objSecs=secs.filter(s=>s.k!=='write6');
+ const objSecs=secs.filter(s=>['write6','write7','speak2'].indexOf(s.k)<0);
  const total=objSecs.reduce((a,s)=>a+s.total,0);
  const score=objSecs.reduce((a,s)=>a+s.score,0);
  const pct=total?Math.round(score/total*100):0;
@@ -1866,7 +2160,8 @@ function paperResult(){
   '<div class="tiny muted" style="margin-top:4px">客观题答对 '+score+' / '+total+' · 用时约 '+mins+' 分钟</div></div>';
  h+='<div class="card" style="padding:12px 14px"><b>分项成绩</b>';
  secs.forEach(s=>{
-  const sc=s.k==='write6'?((s.score>=100?'字数达标':(s.score+'% 字数'))):(s.score+' / '+s.total);
+  const isW=(s.k==='write6'||s.k==='write7');
+  const sc=isW?((s.score>=100?'字数达标':(s.score+'% 字数'))):(s.k==='speak2'?'家长评分':(s.score+' / '+s.total));
   h+='<div class="list-item"><div class="t"><b>'+s.icon+' '+s.name+'</b><span>'+sc+'</span></div></div>';
  });
  h+='</div><div class="card" style="padding:12px 14px"><div class="tiny" style="line-height:1.9">'+
@@ -2716,6 +3011,43 @@ document.addEventListener('click',function(e){
    a.parentNode.querySelectorAll('[data-act="ppL3Pick"][data-q="'+qi+'"]').forEach(x=>x.classList.remove('ok'));
    a.classList.add('ok');break;}
   case 'ppL3Check':ppL3CheckEvent();break;
+  case 'ppR2Pick':{
+   const q=ex.set.qs[ex.i],i=+a.dataset.i,ok=(i===q.a);
+   a.parentNode.querySelectorAll('.ppOpt').forEach(x=>x.classList.remove('ok','bad'));
+   a.classList.add(ok?'ok':'bad');
+   if(!ok){const right=a.parentNode.querySelectorAll('.ppOpt')[q.a];if(right)right.classList.add('ok');}
+   ex.paper.secs[ex.paper.idx].score+=(ok?1:0);ex.i++;
+   if(ex.i<ex.set.qs.length){ex.paper.qIdx=ex.i;setTimeout(paperRenderCurrent,650);}
+   else ppAdvance(0);break;}
+  case 'ppMC':{
+   const q=ex.set.qs[ex.i],i=+a.dataset.i,ok=(i===q.a);
+   a.parentNode.querySelectorAll('.ppOpt').forEach(x=>x.classList.remove('ok','bad'));
+   a.classList.add(ok?'ok':'bad');
+   if(!ok){const right=a.parentNode.querySelectorAll('.ppOpt')[q.a];if(right)right.classList.add('ok');}
+   ex.paper.secs[ex.paper.idx].score+=(ok?1:0);
+   ex.i++;
+   if(ex.i<ex.set.qs.length){ex.paper.qIdx=ex.i;setTimeout(paperRenderCurrent,650);}
+   else ppAdvance(0);break;}
+  case 'ppR5Check':{
+   const s=ex.set;let ok=0;
+   s.qs.forEach((q,i)=>{const el=document.getElementById('pr5'+i);
+    const v=(el?el.value||'':'').trim().toLowerCase().replace(/[^\w'-]/g,'');
+    if(v===String(q.a).toLowerCase().replace(/[^\w'-]/g,''))ok++;});
+   ppAdvance(ok);break;}
+  case 'ppL2Check':{
+   const s=ex.set;let ok=0;
+   s.notes.forEach((nt,i)=>{const el=document.getElementById('pl2'+i);
+    const v=(el?el.value||'':'').trim().toLowerCase(),a2=String(nt.a).toLowerCase();
+    if(v&&(v===a2||a2.indexOf(v)>=0||v.indexOf(a2)>=0))ok++;});
+   ppAdvance(ok);break;}
+  case 'ppL5Pick':{
+   const qi=+a.dataset.q,i=+a.dataset.i;ex.ans[qi]=i;
+   a.parentNode.querySelectorAll('[data-act="ppL5Pick"][data-q="'+qi+'"]').forEach(x=>x.classList.remove('ok'));
+   a.classList.add('ok');break;}
+  case 'ppL5Check':{
+   let ok=0;ex.set.qs.forEach((q,i)=>{if(ex.ans[i]===q.a)ok++;});ppAdvance(ok);break;}
+  case 'ppL5Play':lSay(ex.set.mono);break;
+  case 'ppS2Done':ppAdvance(0);break;
   case 'paperWrite':paperWriteEvent();break;
   case 'paperAgain':{ex.paper=null;paperIntro();break;}
   case 'gPick':{
@@ -2739,6 +3071,27 @@ document.addEventListener('click',function(e){
    a.classList.add(ok?'ok':'bad');
    if(!ok)a.parentNode.querySelectorAll('.opt').forEach(x=>{if(+x.dataset.i===q.a)x.classList.add('ok');});
    setTimeout(()=>{ex.i++;exR2();},ok?520:1100);break;}
+  case 'mcPick':mcPickEvent(a);break;
+  case 'r5Check':r5Check();break;
+  case 'r5Again':{ex.ans=null;exR5();break;}
+  case 'l4Play':{lSay(ex.set.qs[ex.i].mono);break;}
+  case 'l5Play':{lSay(ex.set.mono);break;}
+  case 'l5Pick':{
+   const qi=+a.dataset.q,i=+a.dataset.i;ex.ans[qi]=i;
+   a.parentNode.querySelectorAll('[data-act="l5Pick"][data-q="'+qi+'"]').forEach(x=>x.classList.remove('ok'));
+   a.classList.add('ok');break;}
+  case 'l5Check':l5Check();break;
+  case 'l5Again':{ex.ok=0;ex.total=0;exL5();break;}
+  case 's2Rec':s2RecGo();break;
+  case 's2Stop':s2RecStop();break;
+  case 's2Rate':s2RateUI();break;
+  case 's2SetRate':{
+   const n=+a.dataset.n,key=S2_DIMS[sp2.dim][0];
+   sp2.rate[key]=n;
+   a.parentNode.querySelectorAll('[data-act="s2SetRate"]').forEach(x=>x.classList.add('o'));
+   a.classList.remove('o');break;}
+  case 's2Next':sp2.dim++;s2RateUI();break;
+  case 's2Again':exSP2();break;
   case 'wSubmit':writeSubmit(a.dataset.k);break;
   case 'l1Play':{lSay(ex.set.qs[ex.i].mono);break;}
   case 'l1Pick':{
